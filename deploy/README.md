@@ -1,6 +1,6 @@
 # Déploiement VPS
 
-Site : http://casino.51-170-128-214.sslip.io
+Site : https://casino.51-170-128-214.sslip.io
 
 - Code : `~/la-maison` sur le VPS, image Docker `la-maison`, conteneur `la-maison` (réseau `portfilio_default`, port 8088 sur 127.0.0.1 uniquement).
 - Proxy : `deploy/casino.conf` copié dans `portfilio-portfolio-1:/etc/nginx/dawaii/casino.conf`.
