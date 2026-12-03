@@ -129,7 +129,7 @@ export default function App() {
           <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
             {tab === 'table' && (
               <Dealer chips={chips} stats={stats} history={history} topic={topic} name={name}
-                onBet={recordBet} onJackpot={jackpot} onBroke={broke} />
+                onBet={recordBet} onJackpot={jackpot} onBroke={broke} onClearTopic={() => setTopic(null)} />
             )}
             {tab === 'roulette' && (
               <Roulette stats={stats} onLand={(id) => { setTopic(id); setTab('table') }} />

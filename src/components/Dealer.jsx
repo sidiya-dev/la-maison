@@ -30,7 +30,7 @@ function Shoe({ shuffling }) {
   )
 }
 
-export default function Dealer({ chips, stats, history, topic, name, onBet, onJackpot, onBroke }) {
+export default function Dealer({ chips, stats, history, topic, name, onBet, onJackpot, onBroke, onClearTopic }) {
   const [round, setRound] = useState(null)
   const [phase, setPhase] = useState('idle') // idle | loading | betting | revealed
   const [choice, setChoice] = useState(null)
@@ -105,7 +105,10 @@ export default function Dealer({ chips, stats, history, topic, name, onBet, onJa
     <section className="felt table" aria-labelledby="dealer-title">
       <div className="table-top">
         <div className="dealer-id">
-          <span className="eyebrow">Table {topicLabel ? `· ${topicLabel}` : 'du Croupier'}</span>
+          <span className="eyebrow">
+            Table {topicLabel ? `· ${topicLabel}` : 'du Croupier'}
+            {topic && phase !== 'loading' && <button className="link table-reset" onClick={onClearTopic}>toutes les tables</button>}
+          </span>
           <h2 id="dealer-title">Deux vérités. <em>Un bluff.</em></h2>
           {round && phase !== 'loading' ? (
             <p className="dealer-line" key={dealId}>« {round.dealerLine} »</p>

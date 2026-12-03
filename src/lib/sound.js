@@ -1,12 +1,16 @@
 // Sons synthétisés (Web Audio) : aucun fichier à charger.
 let ctx
-let muted = localStorage.getItem('muted') === 'true'
+const read = (k) => { try { return localStorage.getItem(k) } catch { return null } }
+let muted = read('muted') === 'true'
 export const isMuted = () => muted
-export const setMuted = (m) => { muted = m; localStorage.setItem('muted', m) }
+export const setMuted = (m) => { muted = m; try { localStorage.setItem('muted', m) } catch { /* ignore */ } }
 
 function tone(freq, dur = 0.1, type = 'sine', when = 0, vol = 0.15) {
   if (muted) return
-  ctx ||= new (window.AudioContext || window.webkitAudioContext)()
+  const AC = window.AudioContext || window.webkitAudioContext
+  if (!AC) return
+  try { ctx ||= new AC() } catch { return }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
   const o = ctx.createOscillator()
   const g = ctx.createGain()
   o.type = type

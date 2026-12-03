@@ -355,6 +355,7 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10
 .center-text { text-align: center; }
 
 /* ——— Correctifs après test utilisateur ——— */
+.table-reset { margin-left: 12px; font-size: .64rem; letter-spacing: .1em; text-transform: none; }
 /* La feutrine garde sa couleur sur toute la hauteur, même quand la table est longue. */
 .felt {
   background:

@@ -9,7 +9,9 @@ export function usePersistent(key, initial) {
       return initial
     }
   })
-  useEffect(() => localStorage.setItem(key, JSON.stringify(v)), [key, v])
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* stockage plein ou navigation privée */ }
+  }, [key, v])
   return [v, setV]
 }
 

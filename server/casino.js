@@ -147,7 +147,8 @@ Réponds UNIQUEMENT en JSON : {"slices":[{"id":"","weight":1,"reason":""}]}`,
   const slices = TOPICS.map((t) => {
     const a = ai?.slices?.find((s) => s.id === t.id)
     const b = base.find((s) => s.id === t.id)
-    return a && a.weight > 0 ? { id: t.id, weight: Number(a.weight), reason: a.reason } : b
+    const w = Number(a?.weight)
+    return a && Number.isFinite(w) && w > 0 ? { id: t.id, weight: Math.min(w, 10), reason: String(a.reason || b.reason) } : b
   })
   const total = slices.reduce((s, x) => s + x.weight, 0)
   return { source: ai ? 'ai' : 'offline', slices: slices.map((s) => ({ ...s, p: s.weight / total })) }
@@ -288,7 +289,13 @@ Réponds UNIQUEMENT en JSON : {"title":"surnom du joueur, 2 à 4 mots","summary"
     `Joueur : ${name || 'Anonyme'}\nFaits observés :\n${factsFor(st)}`,
     900
   ).catch(() => null)
-  const out = ai?.patterns?.length ? { ...ai, source: 'ai' } : { ...offlineMirror(st), source: 'offline' }
+  const patterns = (Array.isArray(ai?.patterns) ? ai.patterns : [])
+    .map((p) => ({ label: String(p?.label || '').trim(), stat: String(p?.stat || '').trim(), tip: String(p?.tip || '').trim() }))
+    .filter((p) => p.label && p.stat)
+    .slice(0, 4)
+  const out = patterns.length
+    ? { title: String(ai.title || 'Joueur sous observation'), summary: String(ai.summary || ''), patterns, source: 'ai' }
+    : { ...offlineMirror(st), source: 'offline' }
   return { ...out, stats: st }
 }
 
@@ -300,7 +307,8 @@ function heuristicGuess(a, b) {
   return score(a) >= score(b) ? 'A' : 'B'
 }
 
-async function duel({ statements, topicId }) {
+async function duel({ statements = {}, topicId }) {
+  if (!String(statements.A || '').trim() || !String(statements.B || '').trim()) throw new Error('Écrivez vos deux affirmations.')
   const topic = TOPICS.find((t) => t.id === topicId)
   const ai = await askAI(
     `Tu joues au bluff contre un humain dans un casino éducatif sur « ${THEME.title} ».
@@ -312,12 +320,23 @@ Réponds UNIQUEMENT en JSON : {"guess":"A","confidence":0.0,"reasoning":"max 50 
     `Sujet : ${topic?.label || 'libre'}\nA : ${statements.A}\nB : ${statements.B}`,
     600
   ).catch(() => null)
-  if (ai?.guess === 'A' || ai?.guess === 'B') return { ...ai, source: 'ai' }
-  const guess = heuristicGuess(statements.A, statements.B)
+  const guess = String(ai?.guess || '').trim().toUpperCase()
+  if (guess === 'A' || guess === 'B') {
+    const c = Number(ai.confidence)
+    return {
+      guess,
+      confidence: Number.isFinite(c) ? Math.max(0, Math.min(1, c > 1 ? c / 100 : c)) : 0.7,
+      reasoning: String(ai.reasoning || 'Mon instinct de croupier.'),
+      tip: String(ai.tip || 'Un bon bluff ressemble à une vérité ennuyeuse.'),
+      warning: String(ai.warning || ''),
+      source: 'ai',
+    }
+  }
+  const fallback = heuristicGuess(statements.A, statements.B)
   return {
-    guess,
+    guess: fallback,
     confidence: 0.55 + Math.random() * 0.3,
-    reasoning: `L’affirmation ${guess} sonne trop catégorique, ou trop précise pour être honnête. Un bluffeur en fait souvent trop.`,
+    reasoning: `L’affirmation ${fallback} sonne trop catégorique, ou trop précise pour être honnête. Un bluffeur en fait souvent trop.`,
     tip: 'Un bon bluff ressemble à une vérité ennuyeuse : nuancé, sans chiffre rond.',
     warning: '',
     source: 'offline',

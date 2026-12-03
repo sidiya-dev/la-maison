@@ -25,20 +25,30 @@ const TRACK = 168, POCKET = 140
 
 export default function Roulette({ stats, onLand }) {
   const [data, setData] = useState(null)
+  const [loadErr, setLoadErr] = useState('')
   const [rot, setRot] = useState(0)
   const [ballRot, setBallRot] = useState(0)
   const [spinning, setSpinning] = useState(false)
   const [landed, setLanded] = useState(null)
   const [reveal, setReveal] = useState(false)
 
-  useEffect(() => {
-    casino('roulette', { stats }).then(setData).catch(() => setData(null))
-  }, [])
+  const load = () => {
+    setLoadErr('')
+    casino('roulette', { stats }).then(setData).catch((e) => setLoadErr(e.message))
+  }
+  useEffect(load, [])
 
   if (!data) {
     return (
       <section className="felt table center-block">
-        <p className="loading-msg">La roulette se calibre sur votre profil<span className="dots"><i>.</i><i>.</i><i>.</i></span></p>
+        {loadErr ? (
+          <div className="center-text">
+            <p className="error" role="alert">{loadErr}</p>
+            <button className="btn btn-primary" onClick={load}>Réessayer</button>
+          </div>
+        ) : (
+          <p className="loading-msg">La roulette se calibre sur votre profil<span className="dots"><i>.</i><i>.</i><i>.</i></span></p>
+        )}
       </section>
     )
   }
