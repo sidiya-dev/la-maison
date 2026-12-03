@@ -223,7 +223,7 @@ function biasStats(history) {
     meanConfidence: conf,
     positionCounts: pos,
     favouritePosition: maxPos + 1,
-    favouriteShare: pos[maxPos] / n,
+    favouriteShare: pos[maxPos] / Math.max(1, pos[0] + pos[1] + pos[2]), // only hands with three cards (not Le Départ)
     stakeAfterLoss: avg(after.loss),
     stakeAfterWin: avg(after.win),
     fastAccuracy: rate(fast), fastCount: fast.length,
@@ -441,7 +441,6 @@ function trainingSituation() {
   return x
 }
 
-let lastLive = ''
 async function depart({ seen = [] }) {
   // 1) La situation réelle, si ORBIT répond et si le joueur ne l'a pas déjà jouée telle quelle.
   try {
@@ -450,7 +449,6 @@ async function depart({ seen = [] }) {
       const b = await r.json()
       const situation = { trip: b.trip, mission: b.mission, weather: b.weather, vigilance: b.vigilance, incidentOpen: b.incidentOpen, pack: b.pack, stock: b.stock, rover: b.rover }
       const sig = JSON.stringify([b.verdict, b.checks.map((c) => c.level), b.mission.day, b.pack.packed, b.vigilance])
-      lastLive = sig
       if (!seen.includes(sig)) {
         const fr = judge(situation) // libellés en français ; le verdict reste celui d'ORBIT
         return { source: 'orbit', sig, situation, verdict: b.verdict, checks: fr.checks.map((c) => {
