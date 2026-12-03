@@ -28,9 +28,9 @@ Site en ligne : https://casino.51-170-128-214.sslip.io
 
 On est partis d'une remarque simple : dans un casino, le joueur perd parce qu'il ne voit pas les probabilités et qu'il ne connaît pas ses propres réflexes. On a voulu faire l'inverse, un casino qui montre ses cotes et qui aide le joueur à repérer quand on lui ment.
 
-Le contenu des parties vient du sujet de notre projet principal ([PROJET PRINCIPAL]). On ne mise pas d'argent, seulement des jetons qu'on gagne en répondant juste.
+Le contenu des parties vient du sujet de notre projet principal, [ORBIT](https://orbit.51-170-128-214.sslip.io) : l'assistance numérique de Stéphane Lévin, 121 jours seul dans le désert du Namib (chaleur, tempêtes, équipement, robots, vigilance). On ne mise pas d'argent, seulement des jetons qu'on gagne en répondant juste.
 
-Il y a quatre tables, accessibles par les onglets I à IV en haut de la page : Le Croupier, La Roulette, Le Duel et Le Miroir.
+Il y a cinq tables, accessibles par les onglets I à V en haut de la page : Le Croupier, La Roulette, Le Duel, Le Miroir et Le Départ.
 
 ## Pour tester en 5 minutes
 
@@ -114,6 +114,16 @@ Le jeu enregistre pendant les parties quelle carte on choisit, combien on mise, 
 
 **Le calibrage.** Le graphique compare la certitude annoncée à chaque mise avec le taux de bonnes réponses réel. Si la courbe est sous la diagonale, on est trop sûr de soi. C'est la même mesure que celle utilisée dans le dossier, pour que les deux disent la même chose.
 
+### V. Le Départ
+
+La table reliée à notre projet principal. Stéphane veut quitter le camp : le joueur reçoit son dossier (météo et tempête prévue, score de vigilance, sac, batteries, réserves d'eau et de vivres, batterie du rover QrX16, heure de mission) et mise **GO**, **ATTENDRE** ou **NO-GO**.
+
+- **En direct** : le premier dossier est la vraie situation dans [ORBIT](https://orbit.51-170-128-214.sslip.io), lue par son API publique (`/api/public/briefing`, lecture seule, sans donnée personnelle). Le verdict est celui d'ORBIT, et ses neuf vérifications se retournent une à une.
+- **Entraînement** : quand la situation réelle n'a pas changé, la maison tire un dossier au hasard et le juge avec les mêmes règles.
+- **Le Miroir** s'en sert : « vous dites GO dans 60 % des cas où il ne fallait pas partir », « ce que vous oubliez le plus : les batteries ».
+
+C'est l'« aide à la décision » du sujet, transformée en entraînement : le casino apprend à lire un risque, ORBIT fournit le risque réel.
+
 ### Accessibilité
 
 ![Mode contraste élevé](docs/screenshots/14-contraste.webp)
@@ -156,7 +166,7 @@ Tout le site marche sur téléphone : les cartes s'empilent, les boutons sont as
 | Critère | Ce qu'on propose |
 | --- | --- |
 | Pertinence | Chaque partie fait réviser le sujet du projet et entraîne à vérifier une information. |
-| Intégration | [à compléter ce soir avec le lien vers le projet principal] |
+| Intégration | Le contenu vient du sujet d'ORBIT, et la table V (Le Départ) joue sur la situation réelle de la mission, lue en direct dans [ORBIT](https://orbit.51-170-128-214.sslip.io). |
 | Mécanique casino | Bluff, roulette, jetons, mise, double ou rien, avec un but différent du vrai casino. |
 | IA | Elle écrit les mensonges, répond aux questions, règle la roulette, joue contre le joueur et commente ses statistiques. |
 | Expérience | Ambiance de table de jeu (cartes, jetons, roulette avec bille), sons, animations, version mobile. |

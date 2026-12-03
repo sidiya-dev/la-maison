@@ -1,7 +1,7 @@
 // Le cerveau de la maison : le Croupier IA et la Roulette Transparente.
 // IA : Google Gemini (offre gratuite d'AI Studio).
 // Sans GEMINI_API_KEY, tout fonctionne en mode hors-ligne (contenu de shared/content.js).
-import { THEME, TOPICS } from '../shared/content.js'
+import { THEME, TOPICS, ORBIT_URL } from '../shared/content.js'
 
 // Liste de modèles essayés dans l'ordre : si l'un est saturé (503), limité (429) ou retiré (404), on passe au suivant.
 const MODELS = () =>
@@ -230,7 +230,26 @@ function biasStats(history) {
     slowAccuracy: rate(slow), slowCount: slow.length,
     questionedAccuracy: rate(questioned), questionedCount: questioned.length,
     silentAccuracy: rate(history.filter((h) => !h.questions)),
-    byTopic: Object.fromEntries(Object.entries(byTopic).map(([k, v]) => [TOPICS.find((t) => t.id === k)?.label || k, `${v.ok}/${v.n}`])),
+    byTopic: Object.fromEntries(Object.entries(byTopic).map(([k, v]) => [TOPICS.find((t) => t.id === k)?.label || (k === 'depart' ? 'Le Départ' : k), `${v.ok}/${v.n}`])),
+    ...departStats(history),
+  }
+}
+
+// Le Départ : laisse-t-il partir trop facilement, et quelle vérification oublie-t-il le plus ?
+const CHECK_FR = { safety: 'l’incident ouvert', body: 'la vigilance', weather: 'la météo', daylight: 'l’heure', calendar: 'les jours de mission', pack: 'le sac', batteries: 'les batteries', stock: 'les réserves', rover: 'la batterie de QrX16' }
+function departStats(history) {
+  const d = history.filter((h) => h.game === 'depart')
+  if (!d.length) return { departHands: 0 }
+  const notGo = d.filter((h) => h.truth !== 'GO')
+  const saidGo = notGo.filter((h) => h.said === 'GO').length
+  const tooStrict = d.filter((h) => h.truth === 'GO' && h.said !== 'GO').length
+  const miss = {}
+  d.filter((h) => !h.correct).forEach((h) => (h.missed || []).forEach((k) => { miss[k] = (miss[k] || 0) + 1 }))
+  const top = Object.entries(miss).sort((a, b) => b[1] - a[1])[0]
+  return {
+    departHands: d.length, departAccuracy: d.filter((h) => h.correct).length / d.length,
+    departRecklessShare: notGo.length ? saidGo / notGo.length : null, departTooStrict: tooStrict,
+    departForgotten: top ? CHECK_FR[top[0]] || top[0] : null, departForgottenCount: top ? top[1] : 0,
   }
 }
 
@@ -251,6 +270,10 @@ function offlineMirror(st) {
       : { label: 'Instinct fiable', stat: `${pct(st.fastAccuracy)} de réussite sur vos décisions rapides`, tip: 'Votre première intuition est bonne : ne la sur-analysez pas.' })
   if (st.questionedAccuracy != null && st.silentAccuracy != null && st.questionedCount > 1 && Math.abs(st.questionedAccuracy - st.silentAccuracy) >= 0.15)
     p.push({ label: 'L’interrogatoire paie ?', stat: `${pct(st.questionedAccuracy)} avec questions, ${pct(st.silentAccuracy)} sans`, tip: st.questionedAccuracy > st.silentAccuracy ? 'Questionner vous réussit : continuez.' : 'Le croupier vous embrouille : fiez-vous aux faits.' })
+  if (st.departHands >= 2 && st.departRecklessShare != null && st.departRecklessShare >= 0.34)
+    p.push({ label: 'Départ imprudent', stat: `Vous dites GO dans ${pct(st.departRecklessShare)} des cas où Stéphane ne devait pas partir`, tip: st.departForgotten ? `Ce que vous oubliez le plus : ${st.departForgotten}. Commencez votre lecture par là.` : 'Passez chaque ligne du dossier avant de miser.' })
+  else if (st.departHands >= 2 && st.departForgotten)
+    p.push({ label: 'Angle mort au départ', stat: `${st.departForgotten[0].toUpperCase() + st.departForgotten.slice(1)} vous a échappé ${st.departForgottenCount} fois`, tip: 'Commencez votre lecture du dossier par là.' })
   if (!p.length) p.push({ label: 'Joueur discipliné', stat: `Réussite ${pct(st.accuracy)} sur ${st.hands} mains`, tip: 'Aucun biais net. Montez la difficulté avec Double ou rien.' })
   return { title: st.accuracy > 0.6 ? 'Un adversaire sérieux' : 'Un client fidèle', summary: `Après ${st.hands} mains, voici ce que la maison a noté à votre sujet.`, patterns: p.slice(0, 4) }
 }
@@ -269,6 +292,8 @@ function factsFor(st) {
     f.push(`Réussite quand il décide en moins de 6 s : ${pct(st.fastAccuracy)} (${st.fastCount} mains) ; en prenant plus de temps : ${pct(st.slowAccuracy)} (${st.slowCount} mains) (${st.fastAccuracy > st.slowAccuracy ? 'il réussit MIEUX en allant vite' : st.fastAccuracy < st.slowAccuracy ? 'il réussit MOINS en allant vite' : 'aucune différence'}).`)
   if (st.questionedAccuracy != null && st.silentAccuracy != null)
     f.push(`Réussite en interrogeant le croupier : ${pct(st.questionedAccuracy)} ; sans question : ${pct(st.silentAccuracy)}.`)
+  if (st.departHands)
+    f.push(`Table du Départ (décider si l'explorateur peut partir) : ${st.departHands} dossiers, réussite ${pct(st.departAccuracy)}${st.departRecklessShare != null ? ` ; dit GO dans ${pct(st.departRecklessShare)} des cas où il ne fallait pas partir` : ''}${st.departForgotten ? ` ; vérification la plus oubliée : ${st.departForgotten} (${st.departForgottenCount} fois)` : ''}.`)
   f.push(`Réussite par sujet : ${Object.entries(st.byTopic).map(([k, v]) => `${k} ${v}`).join(', ')}.`)
   return f.join('\n')
 }
@@ -343,6 +368,104 @@ Réponds UNIQUEMENT en JSON : {"guess":"A","confidence":0.0,"reasoning":"max 50 
   }
 }
 
+// ---------- 5. Le Départ : la situation réelle de Stéphane, lue dans ORBIT ----------
+// La main « en direct » vient de l'API publique d'ORBIT (son vrai verdict GO / NO-GO).
+// Les mains d'entraînement tirent une situation au hasard et la jugent avec les mêmes règles qu'ORBIT.
+const LEVEL = { ok: 0, wait: 1, nogo: 2 }
+const VERDICT = ['GO', 'WAIT', 'NO-GO']
+
+export function judge(x) {
+  const c = []
+  const add = (key, label, level, detail) => c.push({ key, label, level, detail })
+  add('safety', 'Sécurité', x.incidentOpen ? 'nogo' : 'ok', x.incidentOpen ? 'un incident est encore ouvert au QG' : 'aucun incident ouvert')
+  add('body', 'Corps', x.vigilance < 50 ? 'nogo' : x.vigilance < 70 ? 'wait' : 'ok', `score de vigilance ${x.vigilance}`)
+  const w = x.weather, wx = []
+  if (w.feelsC >= 54) wx.push(['nogo', `chaleur extrême (${w.feelsC} °C ressentis)`]); else if (w.feelsC >= 41) wx.push(['wait', `forte chaleur (${w.feelsC} °C ressentis)`])
+  if (w.peakC >= 47) wx.push(['nogo', `pic prévu à ${w.peakC} °C`]); else if (w.peakC >= 43) wx.push(['wait', `pic prévu à ${w.peakC} °C`])
+  if (w.peakWindKmh >= 60) wx.push(['nogo', `vent de tempête ${w.peakWindKmh} km/h`]); else if (w.peakWindKmh >= 40) wx.push(['wait', `vent fort ${w.peakWindKmh} km/h`])
+  if (w.storm) wx.push(['nogo', `tempête prévue dans ${w.storm.inMin} min`])
+  add('weather', 'Météo', wx.some(([l]) => l === 'nogo') ? 'nogo' : wx.length ? 'wait' : 'ok', wx.length ? wx.map(([, t]) => t).join(', ') : `pic ${w.peakC} °C, vent jusqu'à ${w.peakWindKmh} km/h`)
+  const h = parseInt(x.mission.clock, 10)
+  add('daylight', 'Heure', x.mission.phase === 'night' || x.mission.phase === 'dusk' ? 'wait' : h >= 11 && h < 16 ? 'wait' : 'ok',
+    x.mission.phase === 'night' || x.mission.phase === 'dusk' ? `${x.mission.clock} : attendre le lever du soleil` : h >= 11 && h < 16 ? `${x.mission.clock} : heures les plus chaudes` : `${x.mission.clock}`)
+  const left = x.mission.of - x.mission.day
+  add('calendar', 'Jours de mission', left < x.trip.days ? 'nogo' : 'ok', left < x.trip.days ? `plus que ${left} jours, la sortie en dure ${x.trip.days}` : `jour ${x.mission.day} sur ${x.mission.of}`)
+  add('pack', 'Sac', x.pack.packed < x.pack.total ? 'nogo' : 'ok', `${x.pack.packed}/${x.pack.total} objets indispensables dans le sac`)
+  const low = x.pack.devices.filter((d) => d.level < x.pack.minBattery)
+  add('batteries', 'Batteries', low.length ? 'nogo' : 'ok', low.length ? low.map((d) => `${d.name} ${d.level} %`).join(', ') + ` (il faut ${x.pack.minBattery} %)` : `toutes à ${x.pack.minBattery} % ou plus`)
+  const st = x.stock, short = [st.waterL < st.needWaterL && `eau ${st.waterL}/${st.needWaterL} L`, st.foodKcal < st.needFoodKcal && `vivres ${st.foodKcal}/${st.needFoodKcal} kcal`, st.salts < st.needSalts && `sels ${st.salts}/${st.needSalts}`].filter(Boolean)
+  add('stock', 'Réserves', short.length ? 'nogo' : 'ok', short.length ? `pas assez : ${short.join(', ')}` : 'eau, vivres et sels suffisants')
+  if (x.trip.withRobot && x.rover) {
+    const need = Math.min(95, 30 + x.trip.days * 15)
+    const busy = x.rover.busy || (x.rover.status === 'en_route' ? 'driving' : null)
+    const busyFr = { rescue: 'occupé par un sauvetage, attendre son retour', supply: 'en livraison de vivres, attendre son retour', driving: 'en route, attendre son retour' }
+    add('rover', 'QrX16', busy ? 'wait' : x.rover.battery < need ? 'nogo' : 'ok',
+      busy ? busyFr[busy] || busyFr.driving : x.rover.battery < need ? `batterie ${x.rover.battery} % (il faut ${need} %)` : `prêt, batterie ${x.rover.battery} %`)
+  }
+  const worst = Math.max(...c.map((k) => LEVEL[k.level]))
+  return { checks: c, verdict: VERDICT[worst] }
+}
+
+const rnd = (a, b) => Math.round(a + Math.random() * (b - a))
+const chance = (p) => Math.random() < p
+function trainingSituation() {
+  const days = pick([1, 2, 4])
+  const minBattery = Math.round(Math.min(0.95, 0.5 + days * 0.1) * 100)
+  // Le plus souvent un seul problème, parfois aucun, parfois deux : c'est là qu'on apprend à tout regarder.
+  const x = {
+    trip: { name: `Sortie de ${days} jour${days > 1 ? 's' : ''}${days > 1 ? ' avec QrX16' : ''}`, days, withRobot: days > 1 },
+    mission: { day: rnd(1, 118), of: 121, clock: `${String(pick([6, 7, 8, 17])).padStart(2, '0')}:${String(rnd(0, 59)).padStart(2, '0')}`, phase: 'day' },
+    weather: { tempC: rnd(24, 36), feelsC: rnd(26, 38), windKmh: rnd(5, 25), peakC: rnd(33, 41), peakWindKmh: rnd(15, 35), storm: null },
+    vigilance: rnd(75, 98), incidentOpen: false,
+    pack: { total: 12, packed: 12, minBattery, devices: ['Radio VHF', 'Téléphone satellite', 'Balise de détresse', 'Frontale'].map((name) => ({ name, level: rnd(minBattery, 100) })) },
+    stock: { waterL: 0, foodKcal: 0, salts: 0, needWaterL: days * 8, needFoodKcal: days * 2800, needSalts: days * 2 },
+    rover: { battery: rnd(80, 100), status: 'idle' },
+  }
+  x.stock.waterL = x.stock.needWaterL + rnd(2, 40); x.stock.foodKcal = x.stock.needFoodKcal + rnd(500, 9000); x.stock.salts = x.stock.needSalts + rnd(0, 10)
+  const traps = [
+    () => { x.weather.storm = { kind: 'sandstorm', inMin: rnd(30, 300), gustKmh: rnd(62, 85) } },
+    () => { x.weather.peakC = rnd(43, 49) },
+    () => { x.weather.feelsC = rnd(41, 50); x.mission.clock = `${rnd(11, 15)}:${String(rnd(0, 59)).padStart(2, '0')}` },
+    () => { x.mission.clock = `${rnd(20, 23)}:${String(rnd(0, 59)).padStart(2, '0')}`; x.mission.phase = 'night' },
+    () => { x.vigilance = rnd(38, 68) },
+    () => { x.pack.packed = rnd(9, 11) },
+    () => { pick(x.pack.devices).level = rnd(20, minBattery - 5) },
+    () => { x.stock.waterL = rnd(5, x.stock.needWaterL - 2) },
+    () => { x.stock.salts = rnd(0, x.stock.needSalts - 1) },
+    () => { if (x.trip.withRobot) x.rover.battery = rnd(5, 60); else x.pack.packed = 11 },
+    () => { x.mission.day = rnd(119, 121) - (days > 1 ? 0 : 1) },
+    () => { x.incidentOpen = true },
+  ]
+  const n = chance(0.2) ? 0 : chance(0.75) ? 1 : 2
+  for (let i = 0; i < n; i++) pick(traps)()
+  return x
+}
+
+let lastLive = ''
+async function depart({ seen = [] }) {
+  // 1) La situation réelle, si ORBIT répond et si le joueur ne l'a pas déjà jouée telle quelle.
+  try {
+    const r = await fetch(`${process.env.ORBIT_URL || ORBIT_URL}/api/public/briefing`, { signal: AbortSignal.timeout(5000) })
+    if (r.ok) {
+      const b = await r.json()
+      const situation = { trip: b.trip, mission: b.mission, weather: b.weather, vigilance: b.vigilance, incidentOpen: b.incidentOpen, pack: b.pack, stock: b.stock, rover: b.rover }
+      const sig = JSON.stringify([b.verdict, b.checks.map((c) => c.level), b.mission.day, b.pack.packed, b.vigilance])
+      lastLive = sig
+      if (!seen.includes(sig)) {
+        const fr = judge(situation) // libellés en français ; le verdict reste celui d'ORBIT
+        return { source: 'orbit', sig, situation, verdict: b.verdict, checks: fr.checks.map((c) => {
+          const lvl = b.checks.find((o) => o.key === c.key)?.level ?? c.level
+          return lvl === c.level ? c : { ...c, level: lvl, detail: `${c.detail} (ORBIT en juge autrement)` }
+        }) }
+      }
+    }
+  } catch { /* ORBIT injoignable : on joue un entraînement */ }
+  // 2) Entraînement : mêmes règles, situation tirée au hasard.
+  const situation = trainingSituation()
+  const { checks, verdict } = judge(situation)
+  return { source: 'training', situation, verdict, checks }
+}
+
 const clip = (v, n) => String(v ?? '').slice(0, n)
 
 export async function handle({ action, ...params }) {
@@ -358,5 +481,6 @@ export async function handle({ action, ...params }) {
   if (action === 'interrogate') return interrogate(params)
   if (action === 'mirror') return mirror(params)
   if (action === 'duel') return duel(params)
+  if (action === 'depart') return depart({ seen: Array.isArray(params.seen) ? params.seen.slice(-50).map((x) => clip(x, 300)) : [] })
   throw new Error('Action inconnue : la maison ne joue pas à ce jeu.')
 }

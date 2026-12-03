@@ -412,3 +412,32 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10
   93% { transform: translateY(30px); }
   100% { transform: translateY(28px); }
 }
+
+/* ---------- V. Le Départ ---------- */
+.dp-live { color: var(--brass); font-weight: 700; }
+.dp-train { color: var(--ivory-dim); }
+.dp-dossier { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 18px 0; }
+.dp-tile { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; background: rgba(239, 230, 210, .06); border: 1px solid var(--line); border-radius: 6px; }
+.dp-tile b { font-family: var(--serif); font-weight: 500; font-size: 1.02rem; line-height: 1.3; }
+.dp-tile small { color: var(--ivory-dim); font-size: .82rem; }
+.dp-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 18px; }
+.dp-choice { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 10px 22px; min-height: 120px; cursor: pointer;
+  color: var(--ivory); background: rgba(13, 36, 29, .7); border: 2px dashed var(--line); border-radius: 10px; font: inherit; }
+.dp-choice b { font-family: var(--serif); font-size: 1.7rem; letter-spacing: .04em; }
+.dp-choice small { color: var(--ivory-dim); font-size: .8rem; text-align: center; }
+.dp-choice.dp-GO b { color: #9fd36b; } .dp-choice.dp-WAIT b { color: var(--brass); } .dp-choice.dp-NO-GO b { color: #e0705f; }
+.dp-choice.is-picked { border-style: solid; border-color: var(--brass); background: rgba(201, 169, 110, .12); }
+.dp-choice.is-truth { border-style: solid; border-color: var(--ivory); box-shadow: 0 0 0 3px var(--brass); }
+.dp-choice:disabled { cursor: default; }
+.dp-bet { position: absolute; bottom: -14px; }
+.dp-checks { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 6px; perspective: 600px; }
+.dp-check { display: grid; grid-template-columns: 86px 140px 1fr; align-items: baseline; gap: 10px; padding: 9px 12px; border-radius: 6px;
+  background: rgba(239, 230, 210, .05); border-left: 4px solid #6f8a3a; }
+.dp-check.lvl-wait { border-left-color: var(--brass); background: rgba(201, 169, 110, .1); }
+.dp-check.lvl-nogo { border-left-color: #c0392b; background: rgba(122, 31, 31, .35); }
+.dp-lvl { font-family: var(--mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ivory-dim); }
+.lvl-nogo .dp-lvl { color: #ff9b8a; } .lvl-wait .dp-lvl { color: var(--brass); }
+.dp-check b { font-family: var(--serif); font-weight: 500; }
+@media (max-width: 700px) { .dp-choices { gap: 8px; } .dp-choice b { font-size: 1.25rem; } .dp-check { grid-template-columns: 1fr; gap: 2px; } }
+
+.depart .dealer-line a { color: var(--brass); text-decoration-color: var(--brass-dim); }

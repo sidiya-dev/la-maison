@@ -9,6 +9,7 @@ import Dealer from './components/Dealer.jsx'
 import Roulette from './components/Roulette.jsx'
 import Profile from './components/Profile.jsx'
 import Duel from './components/Duel.jsx'
+import Depart from './components/Depart.jsx'
 import NotFound from './components/NotFound.jsx'
 import Counter from './components/Counter.jsx'
 import { ChipStack } from './components/Chip.jsx'
@@ -19,6 +20,7 @@ const TABS = [
   { id: 'roulette', label: 'La Roulette' },
   { id: 'duel', label: 'Le Duel' },
   { id: 'profil', label: 'Le Miroir' },
+  { id: 'depart', label: 'Le Départ' },
 ]
 
 export default function App() {
@@ -118,7 +120,7 @@ export default function App() {
       <nav className="tabs" role="tablist" aria-label="Jeux">
         {TABS.map((t, i) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { sfx.chip(); setTab(t.id) }}>
-            <span className="tab-num">{['I', 'II', 'III', 'IV'][i]}</span>{t.label}
+            <span className="tab-num">{['I', 'II', 'III', 'IV', 'V'][i]}</span>{t.label}
             {tab === t.id && <motion.span className="tab-line" layoutId="tab-line" transition={{ type: 'spring', stiffness: 400, damping: 34 }} />}
           </button>
         ))}
@@ -136,6 +138,9 @@ export default function App() {
             )}
             {tab === 'duel' && (
               <Duel chips={chips} topic={topic} onResult={(delta, msg) => { setChips((c) => Math.max(0, c + delta)); if (msg) jackpot(msg) }} />
+            )}
+            {tab === 'depart' && (
+              <Depart chips={chips} onBet={recordBet} onJackpot={jackpot} onBroke={broke} />
             )}
             {tab === 'profil' && <Profile history={history} stats={stats} chips={chips} name={name}
               onReset={() => { setChips(100); setStats({}); setHistory([]) }} />}
