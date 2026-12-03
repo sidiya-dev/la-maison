@@ -1,0 +1,277 @@
+// Le cerveau de la maison : le Croupier IA et la Roulette Transparente.
+// Sans ANTHROPIC_API_KEY, tout fonctionne en mode hors-ligne (contenu de shared/content.js).
+import { THEME, TOPICS } from '../shared/content.js'
+
+const MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'
+
+async function askClaude(system, user, maxTokens = 1200) {
+  const key = process.env.ANTHROPIC_API_KEY
+  if (!key) return null
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: MODEL(),
+      max_tokens: maxTokens,
+      system,
+      messages: [{ role: 'user', content: user }],
+    }),
+  })
+  if (!r.ok) throw new Error(`Claude API ${r.status}: ${await r.text()}`)
+  const j = await r.json()
+  const text = j.content?.find((c) => c.type === 'text')?.text || ''
+  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
+}
+
+const shuffle = (a) => {
+  const b = [...a]
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[b[i], b[j]] = [b[j], b[i]]
+  }
+  return b
+}
+const pick = (a) => a[Math.floor(Math.random() * a.length)]
+
+const TELLS = [
+  'Le croupier ajuste sa cravate en posant une carte…',
+  'Un léger sourire. Trop léger ?',
+  'Il tapote deux fois la table. Habitude… ou signal ?',
+  'Il évite votre regard un quart de seconde.',
+  'Voix parfaitement calme. Trop calme.',
+]
+
+// ---------- Le Croupier : 3 cartes, 1 bluff ----------
+async function deal({ topicId, level = 1, profile = '' }) {
+  const topic = TOPICS.find((t) => t.id === topicId) || pick(TOPICS)
+  const lvl = Math.max(1, Math.min(5, Number(level) || 1))
+
+  const ai = await askClaude(
+    `Tu es "Le Croupier", un croupier de casino élégant et malicieux dans une application sur le thème « ${THEME.title} ».
+Tu joues au jeu du bluff : tu poses 3 cartes face cachée contenant chacune une affirmation courte (max 30 mots) sur le sujet donné.
+Exactement 2 sont VRAIES et vérifiables, 1 est un BLUFF : fausse mais plausible.
+Difficulté ${lvl}/5 : à 1 le bluff est assez grossier, à 5 il ne diffère du vrai que par un détail subtil (chiffre, date, cause).
+Pour chaque carte, donne une explication pédagogique (max 40 mots) qui apprend quelque chose au joueur.
+Donne aussi un "tell" : une phrase de mise en scène du croupier (sa posture, son ton), en français, max 20 mots.
+Réponds UNIQUEMENT en JSON : {"cards":[{"text":"","isBluff":false,"explanation":""}],"tell":"","dealerLine":""}
+"dealerLine" est une réplique du croupier pour lancer la manche (max 20 mots, style casino).`,
+    `Sujet : ${topic.label}. Contexte : ${topic.context}
+Profil du joueur : ${profile || 'nouveau joueur'}`
+  ).catch((e) => {
+    console.error(e)
+    return null
+  })
+
+  if (ai?.cards?.length === 3 && ai.cards.filter((c) => c.isBluff).length === 1) {
+    return { topic: topic.id, source: 'ai', level: lvl, cards: shuffle(ai.cards), tell: ai.tell, dealerLine: ai.dealerLine }
+  }
+
+  // Mode hors-ligne
+  const truths = shuffle(topic.facts).slice(0, 2).map((f) => ({ ...f, isBluff: false }))
+  const bluff = { ...pick(topic.bluffs), isBluff: true }
+  return {
+    topic: topic.id,
+    source: 'offline',
+    level: lvl,
+    cards: shuffle([...truths, bluff]),
+    tell: pick(TELLS),
+    dealerLine: 'Faites vos jeux… une de ces cartes ment.',
+  }
+}
+
+// ---------- La Roulette Transparente : des cases à la taille de vos besoins ----------
+function localWeights(stats) {
+  return TOPICS.map((t) => {
+    const s = stats[t.id] || { seen: 0, wrong: 0 }
+    let w = 1
+    const why = []
+    if (s.seen === 0) { w += 1.5; why.push('jamais exploré : la maison vous pousse à découvrir') }
+    if (s.wrong > 0) { w += s.wrong * 2; why.push(`${s.wrong} bluff(s) non détecté(s) ici`) }
+    const acc = s.seen ? (s.seen - s.wrong) / s.seen : 0
+    if (s.seen >= 3 && acc > 0.8) { w *= 0.5; why.push('vous maîtrisez : case réduite') }
+    return { id: t.id, weight: w, reason: why.join(' · ') || 'poids de base' }
+  })
+}
+
+async function roulette({ stats = {} }) {
+  const base = localWeights(stats)
+  const ai = await askClaude(
+    `Tu es l'IA de recommandation d'une application sur « ${THEME.title} », déguisée en roulette de casino honnête.
+Tu reçois les sujets et les statistiques du joueur. Attribue à chaque sujet un poids (0.5 à 6) pour l'aider à progresser,
+et une raison courte (max 18 mots), en français, à la 2e personne, transparente sur ton raisonnement.
+Réponds UNIQUEMENT en JSON : {"slices":[{"id":"","weight":1,"reason":""}]}`,
+    JSON.stringify(TOPICS.map((t) => ({ id: t.id, label: t.label, stats: stats[t.id] || { seen: 0, wrong: 0 } }))),
+    600
+  ).catch(() => null)
+
+  const slices = TOPICS.map((t) => {
+    const a = ai?.slices?.find((s) => s.id === t.id)
+    const b = base.find((s) => s.id === t.id)
+    return a && a.weight > 0 ? { id: t.id, weight: Number(a.weight), reason: a.reason } : b
+  })
+  const total = slices.reduce((s, x) => s + x.weight, 0)
+  return { source: ai ? 'ai' : 'offline', slices: slices.map((s) => ({ ...s, p: s.weight / total })) }
+}
+
+// ---------- 1. L'interrogatoire du croupier ----------
+const EVASIVE = [
+  'Voyons… disons que c’est ce qu’on raconte dans le milieu.',
+  'Je ne me souviens plus exactement de la source. Mais faites-moi confiance.',
+  'Pourquoi cette question ? Vous doutez de moi ?',
+  'C’est un chiffre… arrondi. Généreusement.',
+]
+const STRAIGHT = [
+  'Vérifiable par n’importe qui. Je n’ai rien à cacher sur celle-là.',
+  'C’est documenté, monsieur, madame. Cherchez, vous verrez.',
+  'Celle-ci ? Je la signerais de mon nom.',
+  'Une source officielle, je peux vous la citer.',
+]
+
+async function interrogate({ card, question, transcript = [] }) {
+  const ai = await askClaude(
+    `Tu es "Le Croupier", personnage d'un jeu de bluff éducatif sur « ${THEME.title} ».
+Le joueur t'interroge sur une carte. Tu sais si elle est VRAIE ou si c'est TON BLUFF.
+- Carte vraie : réponds franchement, avec une précision vérifiable (source, ordre de grandeur, mécanisme).
+- Carte bluff : défends-la avec aplomb, mais laisse fuiter un indice subtil et réaliste de mensonge :
+  source vague, chiffre trop rond, généralisation absolue, changement de sujet, excès d'assurance.
+  Ne dis JAMAIS que c'est un bluff.
+Reste en personnage : élégant, malicieux, phrases courtes, vouvoiement. Max 45 mots.
+Évalue aussi honnêtement ta propre réponse : "hedge" de 0 (réponse précise, vérifiable) à 1 (évasive, invérifiable).
+Indique le signal concret que tu as laissé dans "signal" (max 10 mots), il sera montré au joueur APRÈS la révélation.
+Réponds UNIQUEMENT en JSON : {"answer":"","hedge":0.0,"signal":""}`,
+    `Carte : « ${card.text} » — statut secret : ${card.isBluff ? 'BLUFF' : 'VRAIE'}
+Questions précédentes : ${transcript.map((t) => `Q: ${t.q} / R: ${t.a}`).join(' | ') || 'aucune'}
+Question du joueur : ${question}`,
+    400
+  ).catch(() => null)
+  if (ai?.answer) return { ...ai, hedge: Math.max(0, Math.min(1, Number(ai.hedge) || 0)), source: 'ai' }
+  const noise = Math.random() * 0.25
+  return card.isBluff
+    ? { answer: pick(EVASIVE), hedge: 0.55 + noise, signal: 'Source vague, ton défensif', source: 'offline' }
+    : { answer: pick(STRAIGHT), hedge: 0.1 + noise, signal: 'Réponse précise et vérifiable', source: 'offline' }
+}
+
+// ---------- 2. Le Miroir de la Maison ----------
+function biasStats(history) {
+  const n = history.length
+  const pos = [0, 0, 0]
+  history.forEach((h) => h.position != null && pos[h.position]++)
+  const maxPos = pos.indexOf(Math.max(...pos))
+  const acc = history.filter((h) => h.correct).length / n
+  const conf = history.reduce((s, h) => s + h.confidence, 0) / n / 100
+  // Poursuite des pertes : mise relative après une perte vs après un gain
+  const after = { loss: [], win: [] }
+  history.forEach((h, i) => {
+    if (i === 0 || h.stakeRatio == null) return
+    after[history[i - 1].correct ? 'win' : 'loss'].push(h.stakeRatio)
+  })
+  const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null)
+  const fast = history.filter((h) => h.decisionMs && h.decisionMs < 6000)
+  const slow = history.filter((h) => h.decisionMs && h.decisionMs >= 6000)
+  const rate = (a) => (a.length ? a.filter((h) => h.correct).length / a.length : null)
+  const questioned = history.filter((h) => h.questions > 0)
+  const byTopic = {}
+  history.forEach((h) => {
+    byTopic[h.topicId] ||= { n: 0, ok: 0 }
+    byTopic[h.topicId].n++
+    byTopic[h.topicId].ok += h.correct ? 1 : 0
+  })
+  return {
+    hands: n,
+    accuracy: acc,
+    meanConfidence: conf,
+    positionCounts: pos,
+    favouritePosition: maxPos + 1,
+    favouriteShare: pos[maxPos] / n,
+    stakeAfterLoss: avg(after.loss),
+    stakeAfterWin: avg(after.win),
+    fastAccuracy: rate(fast), fastCount: fast.length,
+    slowAccuracy: rate(slow), slowCount: slow.length,
+    questionedAccuracy: rate(questioned), questionedCount: questioned.length,
+    silentAccuracy: rate(history.filter((h) => !h.questions)),
+    byTopic: Object.fromEntries(Object.entries(byTopic).map(([k, v]) => [TOPICS.find((t) => t.id === k)?.label || k, `${v.ok}/${v.n}`])),
+  }
+}
+
+const pct = (x) => `${Math.round(x * 100)} %`
+function offlineMirror(st) {
+  const p = []
+  if (st.meanConfidence - st.accuracy > 0.1)
+    p.push({ label: 'Excès de confiance', stat: `Confiance moyenne ${pct(st.meanConfidence)}, réussite ${pct(st.accuracy)}`, tip: 'Baissez votre certitude annoncée : la mise de Kelly suivra.' })
+  else if (st.accuracy - st.meanConfidence > 0.1)
+    p.push({ label: 'Modestie coûteuse', stat: `Réussite ${pct(st.accuracy)} pour une confiance de ${pct(st.meanConfidence)}`, tip: 'Vous sous-misez : faites davantage confiance à votre jugement.' })
+  if (st.favouriteShare > 0.45)
+    p.push({ label: `Carte fétiche : n°${st.favouritePosition}`, stat: `Choisie dans ${pct(st.favouriteShare)} des mains (hasard : 33 %)`, tip: 'Le bluff est placé au hasard : une préférence de position est un biais pur.' })
+  if (st.stakeAfterLoss != null && st.stakeAfterWin != null && st.stakeAfterLoss > st.stakeAfterWin * 1.25)
+    p.push({ label: 'Poursuite des pertes', stat: `Mise moyenne ${pct(st.stakeAfterLoss)} du capital après une perte, ${pct(st.stakeAfterWin)} après un gain`, tip: 'Après une perte, la main suivante n’est pas « due ». Gardez la même mise.' })
+  if (st.fastAccuracy != null && st.slowAccuracy != null && st.fastCount > 1 && st.slowCount > 1)
+    p.push(st.fastAccuracy < st.slowAccuracy
+      ? { label: 'Précipitation', stat: `${pct(st.fastAccuracy)} de réussite en moins de 6 s, ${pct(st.slowAccuracy)} au-delà`, tip: 'Relisez les trois cartes avant de miser.' }
+      : { label: 'Instinct fiable', stat: `${pct(st.fastAccuracy)} de réussite sur vos décisions rapides`, tip: 'Votre première intuition est bonne : ne la sur-analysez pas.' })
+  if (st.questionedAccuracy != null && st.silentAccuracy != null && st.questionedCount > 1 && Math.abs(st.questionedAccuracy - st.silentAccuracy) >= 0.15)
+    p.push({ label: 'L’interrogatoire paie ?', stat: `${pct(st.questionedAccuracy)} avec questions, ${pct(st.silentAccuracy)} sans`, tip: st.questionedAccuracy > st.silentAccuracy ? 'Questionner vous réussit : continuez.' : 'Le croupier vous embrouille : fiez-vous aux faits.' })
+  if (!p.length) p.push({ label: 'Joueur discipliné', stat: `Réussite ${pct(st.accuracy)} sur ${st.hands} mains`, tip: 'Aucun biais net. Montez la difficulté avec Double ou rien.' })
+  return { title: st.accuracy > 0.6 ? 'Un adversaire sérieux' : 'Un client fidèle', summary: `Après ${st.hands} mains, voici ce que la maison a noté à votre sujet.`, patterns: p.slice(0, 4) }
+}
+
+async function mirror({ history = [], name = '' }) {
+  if (history.length < 5) throw new Error('La maison doit vous observer au moins 5 mains.')
+  const st = biasStats(history)
+  const ai = await askClaude(
+    `Tu es "La Maison", l'observateur froid et bienveillant d'un casino éducatif sur « ${THEME.title} ».
+Tu reçois les statistiques réelles d'un joueur. Rédige le dossier que la maison tient sur lui :
+identifie 3 ou 4 biais cognitifs RÉELLEMENT présents dans les chiffres (excès de confiance, biais de position, poursuite des pertes,
+précipitation, illusion de contrôle, sophisme du joueur…). Chaque biais cite un chiffre exact des stats et donne un conseil concret.
+N'invente aucun chiffre. Vouvoiement, ton de dossier confidentiel, une pointe d'humour.
+Réponds UNIQUEMENT en JSON : {"title":"surnom du joueur, 2 à 4 mots","summary":"1 phrase","patterns":[{"label":"","stat":"","tip":""}]}`,
+    `Joueur : ${name || 'Anonyme'}\nStatistiques : ${JSON.stringify(st)}`,
+    900
+  ).catch(() => null)
+  const out = ai?.patterns?.length ? { ...ai, source: 'ai' } : { ...offlineMirror(st), source: 'offline' }
+  return { ...out, stats: st }
+}
+
+// ---------- 4. Le Duel : le joueur bluffe l'IA ----------
+function heuristicGuess(a, b) {
+  const score = (t) =>
+    (/(toujours|jamais|tous|aucun|forcément|systématiquement|100 ?%)/i.test(t) ? 2 : 0) +
+    (/\d/.test(t) ? 0.5 : 0) + (t.length > 140 ? 0.5 : 0) + Math.random()
+  return score(a) >= score(b) ? 'A' : 'B'
+}
+
+async function duel({ statements, topicId }) {
+  const topic = TOPICS.find((t) => t.id === topicId)
+  const ai = await askClaude(
+    `Tu joues au bluff contre un humain dans un casino éducatif sur « ${THEME.title} ».
+Il a écrit deux affirmations, A et B : une vraie, une fausse. Trouve le bluff.
+Raisonne comme un joueur de poker ET comme un vérificateur de faits : plausibilité factuelle, généralisations, chiffres suspects, formulation.
+Puis donne-lui un conseil de bluffeur pour te piéger la prochaine fois (sans révéler de faits nouveaux).
+Si l'une des deux affirmations est en fait fausse ET l'autre aussi, ou les deux vraies, signale-le dans "warning".
+Réponds UNIQUEMENT en JSON : {"guess":"A","confidence":0.0,"reasoning":"max 50 mots, tutoiement joueur","tip":"max 25 mots","warning":""}`,
+    `Sujet : ${topic?.label || 'libre'}\nA : ${statements.A}\nB : ${statements.B}`,
+    600
+  ).catch(() => null)
+  if (ai?.guess === 'A' || ai?.guess === 'B') return { ...ai, source: 'ai' }
+  const guess = heuristicGuess(statements.A, statements.B)
+  return {
+    guess,
+    confidence: 0.55 + Math.random() * 0.3,
+    reasoning: `L’affirmation ${guess} sonne trop catégorique, ou trop précise pour être honnête. Un bluffeur en fait souvent trop.`,
+    tip: 'Un bon bluff ressemble à une vérité ennuyeuse : nuancé, sans chiffre rond.',
+    warning: '',
+    source: 'offline',
+  }
+}
+
+export async function handle({ action, ...params }) {
+  if (action === 'deal') return deal(params)
+  if (action === 'roulette') return roulette(params)
+  if (action === 'interrogate') return interrogate(params)
+  if (action === 'mirror') return mirror(params)
+  if (action === 'duel') return duel(params)
+  throw new Error('Action inconnue : la maison ne joue pas à ce jeu.')
+}
