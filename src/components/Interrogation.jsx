@@ -91,7 +91,7 @@ export function Nervousness({ entries, revealed, isBluff }) {
     <div className="nerv" aria-label={`Croupier ${word} sur cette carte`}>
       <span className="fine">Croupier {word}</span>
       <div className="nerv-bar"><motion.div initial={{ width: 0 }} animate={{ width: `${h * 100}%` }} transition={{ type: 'spring', stiffness: 80 }} /></div>
-      {revealed && entries.map((e, i) => <span key={i} className="fine signal">{isBluff ? 'Indice laissé' : 'Réponse honnête'} : {e.signal}</span>)}
+      {revealed && entries.filter((e) => e.signal).map((e, i) => <span key={i} className="fine signal">{isBluff ? 'Indice laissé' : 'Réponse honnête'} : {e.signal}</span>)}
     </div>
   )
 }
