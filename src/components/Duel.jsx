@@ -106,7 +106,7 @@ export default function Duel({ chips, topic, onResult }) {
               </div>
               <div className="rail-block duel-pot">{stake > 0 && <ChipStack amount={stake} size={36} />}<span className="mono">{stake} → {stake * PAYOUT}</span></div>
               <button className="btn btn-primary btn-lg place" disabled={!ready} onClick={play}>
-                {!truth.trim() || !bluff.trim() ? 'Écrivez vos deux cartes' : !stake ? 'Posez vos jetons' : 'Défier le croupier'}
+                {chips <= 0 ? 'Plus de jetons : passez à la table du croupier' : !truth.trim() || !bluff.trim() ? 'Écrivez vos deux cartes' : !stake ? 'Posez vos jetons' : 'Défier le croupier'}
               </button>
             </div>
             {err && <p className="error" role="alert">{err}</p>}

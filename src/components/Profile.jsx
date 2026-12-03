@@ -11,7 +11,10 @@ export default function Profile({ history, stats, chips, name, onReset }) {
     return { lo, hi, n: h.length, acc: h.length ? h.filter((x) => x.correct).length / h.length : null, mid: (lo + hi) / 200 }
   })
   const scored = rows.filter((r) => r.n)
-  const gap = scored.length ? scored.reduce((s, r) => s + (r.mid - r.acc) * r.n, 0) / scored.reduce((s, r) => s + r.n, 0) : 0
+  // Même mesure que le Miroir : confiance moyenne déclarée − réussite réelle.
+  const gap = history.length
+    ? history.reduce((s, h) => s + h.confidence / 100, 0) / history.length - history.filter((h) => h.correct).length / history.length
+    : 0
   const [title, body] = !history.length
     ? ['Profil inconnu', 'Jouez quelques mains : la maison apprend à vous lire.']
     : gap > 0.1 ? ['Le Flambeur', 'Vous êtes plus sûr de vous que vos résultats ne le justifient. C’est le joueur préféré des casinos.']

@@ -267,7 +267,16 @@ Réponds UNIQUEMENT en JSON : {"guess":"A","confidence":0.0,"reasoning":"max 50 
   }
 }
 
+const clip = (v, n) => String(v ?? '').slice(0, n)
+
 export async function handle({ action, ...params }) {
+  if (params.question) params.question = clip(params.question, 200)
+  if (params.profile) params.profile = clip(params.profile, 300)
+  if (params.name) params.name = clip(params.name, 40)
+  if (params.card) params.card = { text: clip(params.card.text, 300), isBluff: !!params.card.isBluff }
+  if (Array.isArray(params.transcript)) params.transcript = params.transcript.slice(-3).map((t) => ({ q: clip(t.q, 200), a: clip(t.a, 300) }))
+  if (Array.isArray(params.history)) params.history = params.history.slice(-200)
+  if (params.statements) params.statements = { A: clip(params.statements.A, 240), B: clip(params.statements.B, 240) }
   if (action === 'deal') return deal(params)
   if (action === 'roulette') return roulette(params)
   if (action === 'interrogate') return interrogate(params)

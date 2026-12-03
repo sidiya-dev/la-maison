@@ -19,10 +19,26 @@ async function serveStatic(req, res) {
   res.end(body)
 }
 
+// Limite par IP : protège la clé IA contre les abus (30 appels / minute).
+const hits = new Map()
+function limited(req) {
+  const ip = (req.headers['x-real-ip'] || req.socket.remoteAddress || '?').toString()
+  const now = Date.now()
+  const recent = (hits.get(ip) || []).filter((t) => now - t < 60_000)
+  recent.push(now)
+  hits.set(ip, recent)
+  if (hits.size > 5000) hits.clear()
+  return recent.length > 30
+}
+
 http.createServer(async (req, res) => {
   try {
     if (req.url.startsWith('/api/casino')) {
       if (req.method !== 'POST') { res.writeHead(405); return res.end() }
+      if (limited(req)) {
+        res.writeHead(429, { 'content-type': 'application/json' })
+        return res.end(JSON.stringify({ error: 'Doucement ! Le croupier a besoin d’une minute de pause.' }))
+      }
       let raw = ''
       for await (const c of req) { raw += c; if (raw.length > 100_000) { res.writeHead(413); return res.end() } }
       const out = await handle(raw ? JSON.parse(raw) : {})

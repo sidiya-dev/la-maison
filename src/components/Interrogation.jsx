@@ -83,7 +83,7 @@ export default function Interrogation({ cards, target, setTarget, log, onAnswer,
 }
 
 /** Jauge de nervosité affichée sous une carte : moyenne des esquives mesurées. */
-export function Nervousness({ entries, revealed }) {
+export function Nervousness({ entries, revealed, isBluff }) {
   if (!entries.length) return null
   const h = entries.reduce((s, e) => s + e.hedge, 0) / entries.length
   const word = h > 0.6 ? 'très nerveux' : h > 0.4 ? 'hésitant' : 'serein'
@@ -91,7 +91,7 @@ export function Nervousness({ entries, revealed }) {
     <div className="nerv" aria-label={`Croupier ${word} sur cette carte`}>
       <span className="fine">Croupier {word}</span>
       <div className="nerv-bar"><motion.div initial={{ width: 0 }} animate={{ width: `${h * 100}%` }} transition={{ type: 'spring', stiffness: 80 }} /></div>
-      {revealed && entries.map((e, i) => <span key={i} className="fine signal">Indice laissé : {e.signal}</span>)}
+      {revealed && entries.map((e, i) => <span key={i} className="fine signal">{isBluff ? 'Indice laissé' : 'Réponse honnête'} : {e.signal}</span>)}
     </div>
   )
 }

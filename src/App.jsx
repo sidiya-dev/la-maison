@@ -46,6 +46,9 @@ export default function App() {
       i = e.key === KONAMI[i] ? i + 1 : e.key === KONAMI[0] ? 1 : 0
       if (i === KONAMI.length) {
         i = 0
+        const today = new Date().toDateString()
+        if (localStorage.getItem('konami') === today) return flash('La maison vous a reconnu. Un seul jackpot secret par jour.')
+        localStorage.setItem('konami', today)
         jackpot('Jackpot secret — +777 jetons')
         setChips((c) => c + 777)
       }

@@ -153,7 +153,7 @@ export default function Dealer({ chips, stats, history, topic, name, onBet, onJa
                 onPick={() => { sfx.chip(); setChoice(i) }}
                 note={
                   <>
-                  <Nervousness entries={log.filter((l) => l.card === i)} revealed={revealed} />
+                  <Nervousness entries={log.filter((l) => l.card === i)} revealed={revealed} isBluff={c.isBluff} />
                   <AnimatePresence>
                     {revealed && (
                       <motion.p className={`pc-note ${c.isBluff ? 'bluff' : ''}`}
@@ -203,7 +203,7 @@ export default function Dealer({ chips, stats, history, topic, name, onBet, onJa
                 </div>
                 <p className="kelly">
                   Mise de Kelly&nbsp;: <button className="link" disabled={double || !kelly} onClick={() => { sfx.chip(); setStake(kelly) }}>{kelly} jetons</button>
-                  <span className="muted"> — {kelly ? 'la mise qui fait croître votre capital au plus vite.' : 'à ce niveau de certitude, ne misez pas.'}</span>
+                  <span className="muted"> — {kelly ? 'la mise qui fait croître votre capital au plus vite.' : chips <= 0 ? 'plus de jetons : demandez un crédit à la banque.' : 'à ce niveau de certitude, ne misez pas.'}</span>
                 </p>
               </div>
 
@@ -220,6 +220,7 @@ export default function Dealer({ chips, stats, history, topic, name, onBet, onJa
                 </div>
               </div>
 
+              {chips <= 0 && <button className="btn btn-ghost" onClick={onBroke}>Crédit de la banque (+50)</button>}
               <button className="btn btn-primary btn-lg place" disabled={choice === null || stake < 1} onClick={reveal}>
                 {choice === null ? 'Choisissez une carte' : stake < 1 ? 'Posez vos jetons' : `Miser ${stake} sur la carte ${choice + 1}`}
               </button>
@@ -237,7 +238,9 @@ export default function Dealer({ chips, stats, history, topic, name, onBet, onJa
                 <p className={`verdict-amount ${won ? 'pos' : 'neg'}`}>{won ? `+${lastWin}` : `−${stake}`}</p>
                 <div className="verdict-actions">
                   {won && <button className="btn btn-ghost" onClick={() => deal(true)}>Double ou rien</button>}
-                  <button className="btn btn-primary" onClick={() => deal(false)}>Main suivante</button>
+                  {chips > 0
+                    ? <button className="btn btn-primary" onClick={() => deal(false)}>Main suivante</button>
+                    : <button className="btn btn-primary" onClick={onBroke}>Crédit de la banque (+50)</button>}
                 </div>
               </motion.div>
             )}
