@@ -120,8 +120,10 @@ export default function Roulette({ stats, onLand }) {
             <circle cx={C} cy={C} r="180" fill="url(#track)" />
             <circle cx={C} cy={C} r="180" fill="none" stroke="url(#brass)" strokeWidth="1.5" />
 
-            <motion.g style={{ originX: '200px', originY: '200px' }} animate={{ rotate: rot }}
-              transition={{ duration: SPIN_MS / 1000, ease: [0.12, 0.7, 0.18, 1] }}>
+            <g style={{
+              transform: `rotate(${rot}deg)`, transformOrigin: '200px 200px', transformBox: 'view-box',
+              transition: `transform ${SPIN_MS / 1000}s cubic-bezier(.12,.7,.18,1)`,
+            }}>
               {slices.map((s) => (
                 <g key={s.id}>
                   <path d={slicePath(s.a0, s.a1, 62, 156)} fill={s.color} />
@@ -144,17 +146,15 @@ export default function Roulette({ stats, onLand }) {
               ))}
               <circle cx={C} cy={C} r="16" fill="url(#brass)" />
               <circle cx={C} cy={C} r="6" fill="#f1dfae" />
-            </motion.g>
+            </g>
 
-            <motion.g style={{ originX: '200px', originY: '200px' }} animate={{ rotate: ballRot }}
-              transition={{ duration: (SPIN_MS - 300) / 1000, ease: [0.2, 0.6, 0.25, 1] }}>
-              <motion.circle cx={C} r="7" fill="url(#ball)"
-                initial={{ cy: C - TRACK }}
-                animate={spinning
-                  ? { cy: [C - TRACK, C - TRACK, C - POCKET + 8, C - POCKET - 4, C - POCKET + 2, C - POCKET] }
-                  : { cy: landed ? C - POCKET : C - TRACK }}
-                transition={spinning ? { duration: SPIN_MS / 1000, times: [0, 0.62, 0.78, 0.86, 0.93, 1] } : { duration: 0 }} />
-            </motion.g>
+            {/* La bille tourne en sens inverse puis tombe dans une case (animation CSS .ball). */}
+            <g style={{
+              transform: `rotate(${ballRot}deg)`, transformOrigin: '200px 200px', transformBox: 'view-box',
+              transition: `transform ${(SPIN_MS - 300) / 1000}s cubic-bezier(.2,.6,.25,1)`,
+            }}>
+              <circle cx={C} cy={C - TRACK} r="7" fill="url(#ball)" className={`ball ${spinning ? 'dropping' : landed ? 'dropped' : ''}`} />
+            </g>
           </svg>
         </div>
 

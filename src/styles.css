@@ -402,3 +402,13 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10
   .calib-row { grid-template-columns: 70px 1fr 70px; }
   footer { flex-direction: column; padding: 30px 4px; }
 }
+.ball { transform-box: view-box; }
+.ball.dropping { animation: ball-drop 5.2s forwards; }
+.ball.dropped { transform: translateY(28px); }
+@keyframes ball-drop {
+  0%, 62% { transform: translateY(0); }
+  78% { transform: translateY(36px); }
+  86% { transform: translateY(24px); }
+  93% { transform: translateY(30px); }
+  100% { transform: translateY(28px); }
+}
