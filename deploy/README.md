@@ -12,4 +12,4 @@ Mettre à jour :
 git archive --format=tar HEAD | ssh -i <cle-ssh> <utilisateur>@<ip-du-vps> 'cd ~/la-maison && tar -xf - && sudo docker build -q -t la-maison . && sudo docker rm -f la-maison && sudo docker run -d --name la-maison --restart unless-stopped --env-file .env --memory 256m -p 127.0.0.1:8088:8080 --network portfilio_default la-maison'
 ```
 
-Clé IA : `ANTHROPIC_API_KEY=...` dans `~/la-maison/.env` sur le VPS, puis `sudo docker restart la-maison`.
+Clé IA : `GEMINI_API_KEY=...` (gratuite sur https://aistudio.google.com/apikey) dans `~/la-maison/.env` sur le VPS, puis `sudo docker restart la-maison`.

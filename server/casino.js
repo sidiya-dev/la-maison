@@ -1,29 +1,32 @@
 // Le cerveau de la maison : le Croupier IA et la Roulette Transparente.
-// Sans ANTHROPIC_API_KEY, tout fonctionne en mode hors-ligne (contenu de shared/content.js).
+// IA : Google Gemini (offre gratuite d'AI Studio).
+// Sans GEMINI_API_KEY, tout fonctionne en mode hors-ligne (contenu de shared/content.js).
 import { THEME, TOPICS } from '../shared/content.js'
 
-const MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'
+const MODEL = () => process.env.GEMINI_MODEL || 'gemini-2.5-flash'
 
-async function askClaude(system, user, maxTokens = 1200) {
-  const key = process.env.ANTHROPIC_API_KEY
+async function askAI(system, user, maxTokens = 1200) {
+  const key = process.env.GEMINI_API_KEY
   if (!key) return null
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL())}:generateContent`
+  const r = await fetch(url, {
     method: 'POST',
-    headers: {
-      'x-api-key': key,
-      'anthropic-version': '2023-06-01',
-      'content-type': 'application/json',
-    },
+    headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+    signal: AbortSignal.timeout(25_000),
     body: JSON.stringify({
-      model: MODEL(),
-      max_tokens: maxTokens,
-      system,
-      messages: [{ role: 'user', content: user }],
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.9,
+        // Marge large : certains modèles Gemini comptent leur réflexion dans ce budget.
+        maxOutputTokens: Math.max(2048, maxTokens * 3),
+      },
     }),
   })
-  if (!r.ok) throw new Error(`Claude API ${r.status}: ${await r.text()}`)
+  if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 300)}`)
   const j = await r.json()
-  const text = j.content?.find((c) => c.type === 'text')?.text || ''
+  const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('')
   return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
 }
 
@@ -50,7 +53,7 @@ async function deal({ topicId, level = 1, profile = '' }) {
   const topic = TOPICS.find((t) => t.id === topicId) || pick(TOPICS)
   const lvl = Math.max(1, Math.min(5, Number(level) || 1))
 
-  const ai = await askClaude(
+  const ai = await askAI(
     `Tu es "Le Croupier", un croupier de casino élégant et malicieux dans une application sur le thème « ${THEME.title} ».
 Tu joues au jeu du bluff : tu poses 3 cartes face cachée contenant chacune une affirmation courte (max 30 mots) sur le sujet donné.
 Exactement 2 sont VRAIES et vérifiables, 1 est un BLUFF : fausse mais plausible.
@@ -99,7 +102,7 @@ function localWeights(stats) {
 
 async function roulette({ stats = {} }) {
   const base = localWeights(stats)
-  const ai = await askClaude(
+  const ai = await askAI(
     `Tu es l'IA de recommandation d'une application sur « ${THEME.title} », déguisée en roulette de casino honnête.
 Tu reçois les sujets et les statistiques du joueur. Attribue à chaque sujet un poids (0.5 à 6) pour l'aider à progresser,
 et une raison courte (max 18 mots), en français, à la 2e personne, transparente sur ton raisonnement.
@@ -132,7 +135,7 @@ const STRAIGHT = [
 ]
 
 async function interrogate({ card, question, transcript = [] }) {
-  const ai = await askClaude(
+  const ai = await askAI(
     `Tu es "Le Croupier", personnage d'un jeu de bluff éducatif sur « ${THEME.title} ».
 Le joueur t'interroge sur une carte. Tu sais si elle est VRAIE ou si c'est TON BLUFF.
 - Carte vraie : réponds franchement, avec une précision vérifiable (source, ordre de grandeur, mécanisme).
@@ -221,7 +224,7 @@ function offlineMirror(st) {
 async function mirror({ history = [], name = '' }) {
   if (history.length < 5) throw new Error('La maison doit vous observer au moins 5 mains.')
   const st = biasStats(history)
-  const ai = await askClaude(
+  const ai = await askAI(
     `Tu es "La Maison", l'observateur froid et bienveillant d'un casino éducatif sur « ${THEME.title} ».
 Tu reçois les statistiques réelles d'un joueur. Rédige le dossier que la maison tient sur lui :
 identifie 3 ou 4 biais cognitifs RÉELLEMENT présents dans les chiffres (excès de confiance, biais de position, poursuite des pertes,
@@ -245,7 +248,7 @@ function heuristicGuess(a, b) {
 
 async function duel({ statements, topicId }) {
   const topic = TOPICS.find((t) => t.id === topicId)
-  const ai = await askClaude(
+  const ai = await askAI(
     `Tu joues au bluff contre un humain dans un casino éducatif sur « ${THEME.title} ».
 Il a écrit deux affirmations, A et B : une vraie, une fausse. Trouve le bluff.
 Raisonne comme un joueur de poker ET comme un vérificateur de faits : plausibilité factuelle, généralisations, chiffres suspects, formulation.

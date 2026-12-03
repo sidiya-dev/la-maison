@@ -66,14 +66,14 @@ Le thème du défi étant l'ergonomie et l'accessibilité, on a ajouté un mode 
 - Front : React, Vite, Framer Motion pour les animations. Les sons sont faits avec la Web Audio API, sans fichiers.
 - Back : un petit serveur Node sans dépendance (`server/prod.js`) qui sert le site et une seule route, `POST /api/casino`.
 - Toute la partie IA est dans `server/casino.js` : un prompt par action, une réponse en JSON qu'on vérifie (par exemple qu'il y a bien une seule carte fausse sur trois). Si l'API ne répond pas ou si la clé manque, le jeu continue avec du contenu écrit à la main dans `shared/content.js`.
-- La clé API reste sur le serveur. On limite à 30 appels par minute et par IP, et la longueur des textes envoyés, pour éviter les abus.
+- L'IA utilisée est Google Gemini (offre gratuite). La clé reste sur le serveur. On limite à 30 appels par minute et par IP, et la longueur des textes envoyés, pour éviter les abus.
 - Déploiement : conteneur Docker sur un VPS, derrière nginx, en HTTPS. Détails dans `deploy/`.
 
 Lancer en local :
 
 ```bash
 npm install
-cp .env.example .env   # mettre ANTHROPIC_API_KEY, sinon le jeu tourne hors-ligne
+cp .env.example .env   # mettre GEMINI_API_KEY (gratuite), sinon le jeu tourne hors-ligne
 npm run dev
 ```
 
