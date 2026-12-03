@@ -3,16 +3,17 @@
 // Sans GEMINI_API_KEY, tout fonctionne en mode hors-ligne (contenu de shared/content.js).
 import { THEME, TOPICS } from '../shared/content.js'
 
-const MODEL = () => process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+// Liste de modèles essayés dans l'ordre : si l'un est saturé (503), limité (429) ou retiré (404), on passe au suivant.
+const MODELS = () =>
+  (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-3.5-flash,gemini-flash-latest')
+    .split(',').map((m) => m.trim()).filter(Boolean)
 
-async function askAI(system, user, maxTokens = 1200) {
-  const key = process.env.GEMINI_API_KEY
-  if (!key) return null
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL())}:generateContent`
+async function callGemini(model, key, system, user, maxTokens, fast = true) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(20_000),
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
@@ -21,13 +22,37 @@ async function askAI(system, user, maxTokens = 1200) {
         temperature: 0.9,
         // Marge large : certains modèles Gemini comptent leur réflexion dans ce budget.
         maxOutputTokens: Math.max(2048, maxTokens * 3),
+        // Réflexion minimale : ~1 s au lieu de ~6 s par réponse.
+        ...(fast ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}),
       },
     }),
   })
-  if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 300)}`)
+  // Certains modèles refusent ce réglage : on réessaie sans.
+  if (r.status === 400 && fast) return callGemini(model, key, system, user, maxTokens, false)
+  if (!r.ok) {
+    const err = new Error(`Gemini ${model} ${r.status}: ${(await r.text()).slice(0, 200)}`)
+    err.status = r.status
+    throw err
+  }
   const j = await r.json()
   const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('')
   return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
+}
+
+async function askAI(system, user, maxTokens = 1200) {
+  const key = process.env.GEMINI_API_KEY
+  if (!key) return null
+  let last
+  for (const model of MODELS()) {
+    try {
+      return await callGemini(model, key, system, user, maxTokens)
+    } catch (e) {
+      last = e
+      // Erreur de requête (400, 401, 403) : inutile d'essayer un autre modèle.
+      if (e.status && ![404, 429, 500, 503].includes(e.status)) break
+    }
+  }
+  throw last
 }
 
 const shuffle = (a) => {
@@ -69,8 +94,16 @@ Profil du joueur : ${profile || 'nouveau joueur'}`
     return null
   })
 
-  if (ai?.cards?.length === 3 && ai.cards.filter((c) => c.isBluff).length === 1) {
-    return { topic: topic.id, source: 'ai', level: lvl, cards: shuffle(ai.cards), tell: ai.tell, dealerLine: ai.dealerLine }
+  const cards = (ai?.cards || []).map((c) => ({
+    text: String(c.text || c.statement || c.affirmation || '').trim(),
+    isBluff: c.isBluff === true || c.isBluff === 'true',
+    explanation: String(c.explanation || c.explication || c.reason || '').trim(),
+  }))
+  if (cards.length === 3 && cards.filter((c) => c.isBluff).length === 1 && cards.every((c) => c.text && c.explanation)) {
+    return {
+      topic: topic.id, source: 'ai', level: lvl, cards: shuffle(cards),
+      tell: String(ai.tell || pick(TELLS)), dealerLine: String(ai.dealerLine || 'Faites vos jeux… une de ces cartes ment.'),
+    }
   }
 
   // Mode hors-ligne
@@ -221,17 +254,38 @@ function offlineMirror(st) {
   return { title: st.accuracy > 0.6 ? 'Un adversaire sérieux' : 'Un client fidèle', summary: `Après ${st.hands} mains, voici ce que la maison a noté à votre sujet.`, patterns: p.slice(0, 4) }
 }
 
+// Les statistiques sont envoyées à l'IA sous forme de phrases déjà interprétées,
+// pour qu'elle ne se trompe ni de chiffre ni de sens de comparaison.
+function factsFor(st) {
+  const f = [
+    `Mains jouées : ${st.hands}.`,
+    `Certitude moyenne annoncée : ${pct(st.meanConfidence)} ; réussite réelle : ${pct(st.accuracy)} (${st.meanConfidence > st.accuracy + 0.1 ? 'SURCONFIANCE' : st.accuracy > st.meanConfidence + 0.1 ? 'SOUS-CONFIANCE' : 'bien calibré'}).`,
+    `Carte la plus choisie : n°${st.favouritePosition}, dans ${pct(st.favouriteShare)} des mains (le hasard donnerait 33 %).`,
+  ]
+  if (st.stakeAfterLoss != null && st.stakeAfterWin != null)
+    f.push(`Mise moyenne après une perte : ${pct(st.stakeAfterLoss)} du capital ; après un gain : ${pct(st.stakeAfterWin)} (${st.stakeAfterLoss > st.stakeAfterWin * 1.25 ? 'mise PLUS après une perte' : 'pas de poursuite des pertes'}).`)
+  if (st.fastAccuracy != null && st.slowAccuracy != null)
+    f.push(`Réussite quand il décide en moins de 6 s : ${pct(st.fastAccuracy)} (${st.fastCount} mains) ; en prenant plus de temps : ${pct(st.slowAccuracy)} (${st.slowCount} mains) (${st.fastAccuracy > st.slowAccuracy ? 'il réussit MIEUX en allant vite' : st.fastAccuracy < st.slowAccuracy ? 'il réussit MOINS en allant vite' : 'aucune différence'}).`)
+  if (st.questionedAccuracy != null && st.silentAccuracy != null)
+    f.push(`Réussite en interrogeant le croupier : ${pct(st.questionedAccuracy)} ; sans question : ${pct(st.silentAccuracy)}.`)
+  f.push(`Réussite par sujet : ${Object.entries(st.byTopic).map(([k, v]) => `${k} ${v}`).join(', ')}.`)
+  return f.join('\n')
+}
+
 async function mirror({ history = [], name = '' }) {
   if (history.length < 5) throw new Error('La maison doit vous observer au moins 5 mains.')
   const st = biasStats(history)
   const ai = await askAI(
     `Tu es "La Maison", l'observateur froid et bienveillant d'un casino éducatif sur « ${THEME.title} ».
 Tu reçois les statistiques réelles d'un joueur. Rédige le dossier que la maison tient sur lui :
-identifie 3 ou 4 biais cognitifs RÉELLEMENT présents dans les chiffres (excès de confiance, biais de position, poursuite des pertes,
-précipitation, illusion de contrôle, sophisme du joueur…). Chaque biais cite un chiffre exact des stats et donne un conseil concret.
-N'invente aucun chiffre. Vouvoiement, ton de dossier confidentiel, une pointe d'humour.
+identifie 3 ou 4 comportements RÉELLEMENT présents dans les faits fournis (excès de confiance, biais de position, poursuite des pertes,
+précipitation, illusion de contrôle…). Un point fort peut aussi être cité.
+Chaque point reprend un chiffre en pourcentage tel qu'il est écrit dans les faits, et donne un conseil cohérent avec le SENS indiqué entre parenthèses.
+N'invente aucun chiffre, n'écris jamais de décimales comme 0.85. Vouvoiement, ton de dossier confidentiel, une pointe d'humour.
+- "label" : nom du comportement, cohérent avec son sens (un point fort s'appelle par exemple « Instinct fiable », pas « Précipitation »).
+- "stat" : une courte phrase qui compare les chiffres, par exemple « Certitude annoncée 85 %, réussite réelle 38 % ».
 Réponds UNIQUEMENT en JSON : {"title":"surnom du joueur, 2 à 4 mots","summary":"1 phrase","patterns":[{"label":"","stat":"","tip":""}]}`,
-    `Joueur : ${name || 'Anonyme'}\nStatistiques : ${JSON.stringify(st)}`,
+    `Joueur : ${name || 'Anonyme'}\nFaits observés :\n${factsFor(st)}`,
     900
   ).catch(() => null)
   const out = ai?.patterns?.length ? { ...ai, source: 'ai' } : { ...offlineMirror(st), source: 'offline' }
