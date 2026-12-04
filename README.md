@@ -116,10 +116,11 @@ Le jeu enregistre pendant les parties quelle carte on choisit, combien on mise, 
 
 ### V. Le Départ
 
-La table reliée à notre projet principal. Stéphane veut quitter le camp : le joueur reçoit son dossier (météo et tempête prévue, score de vigilance, sac, batteries, réserves d'eau et de vivres, batterie du rover QrX16, heure de mission) et mise **GO**, **ATTENDRE** ou **NO-GO**.
+La table reliée à notre projet principal. Stéphane veut quitter le camp : le joueur reçoit son dossier (météo et tempête prévue, état du corps en entraînement, sac, batteries, réserves d'eau et de vivres, batterie du rover QrX16, heure de mission) et mise **GO**, **ATTENDRE** ou **NO-GO**.
 
-- **En direct** : le premier dossier est la vraie situation dans [ORBIT](https://orbit.51-170-128-214.sslip.io), lue par son API publique (`/api/public/briefing`, lecture seule, sans donnée personnelle). Le verdict est celui d'ORBIT, et ses neuf vérifications se retournent une à une.
+- **En direct** : le premier dossier est la vraie situation dans [ORBIT](https://orbit.51-170-128-214.sslip.io), lue par son API publique (`/api/public/briefing`, lecture seule, sans donnée personnelle). Le verdict est celui d'ORBIT, et ses vérifications se retournent une à une. La santé de Stéphane reste privée : ORBIT ne la publie pas, la carte « Corps » l'indique.
 - **Entraînement** : quand la situation réelle n'a pas changé, la maison tire un dossier au hasard et le juge avec les mêmes règles.
+- **Lien direct** : https://casino.51-170-128-214.sslip.io/#depart ouvre cette table ; c'est le lien qu'utilise ORBIT.
 - **Le Miroir** s'en sert : « vous dites GO dans 60 % des cas où il ne fallait pas partir », « ce que vous oubliez le plus : les batteries ».
 
 C'est l'« aide à la décision » du sujet, transformée en entraînement : le casino apprend à lire un risque, ORBIT fournit le risque réel.

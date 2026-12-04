@@ -451,7 +451,8 @@ async function depart({ seen = [] }) {
       const sig = JSON.stringify([b.verdict, b.checks.map((c) => c.level), b.mission.day, b.pack.packed, b.vigilance])
       if (!seen.includes(sig)) {
         const fr = judge(situation) // libellés en français ; le verdict reste celui d'ORBIT
-        return { source: 'orbit', sig, situation, verdict: b.verdict, checks: fr.checks.map((c) => {
+        // ORBIT keeps Stéphane's health private: its public checks have no body or safety line, so neither do ours.
+        return { source: 'orbit', sig, situation, verdict: b.verdict, checks: fr.checks.filter((c) => b.checks.some((o) => o.key === c.key)).map((c) => {
           const lvl = b.checks.find((o) => o.key === c.key)?.level ?? c.level
           return lvl === c.level ? c : { ...c, level: lvl, detail: `${c.detail} (ORBIT en juge autrement)` }
         }) }

@@ -29,7 +29,7 @@ export default function App() {
   const [history, setHistory] = usePersistent('history', [])
   const [name, setName] = usePersistent('name', '')
   const [contrast, setContrast] = usePersistent('contrast', false)
-  const [tab, setTab] = useState('table')
+  const [tab, setTab] = useState(() => (TABS.some((t) => '#' + t.id === window.location.hash) ? window.location.hash.slice(1) : 'table'))
   const [topic, setTopic] = useState(null)
   const [muted, setM] = useState(isMuted())
   const [toast, setToast] = useState('')

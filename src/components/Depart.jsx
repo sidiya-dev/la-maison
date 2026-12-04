@@ -14,6 +14,7 @@ const CHOICES = [
   { id: 'WAIT', label: 'Attendre', hint: 'Il peut partir, mais mieux vaut patienter' },
   { id: 'NO-GO', label: 'NO-GO', hint: 'Il ne part pas' },
 ]
+const fr = (n) => (typeof n === 'number' ? n.toLocaleString('fr-FR') : n)
 const PHASE = { day: 'jour', dawn: 'aube', dusk: 'crépuscule', night: 'nuit' }
 const STORM = { sandstorm: 'Tempête de sable', thunderstorm: 'Orage', 'heavy rain': 'Pluie forte' }
 
@@ -23,10 +24,12 @@ function Situation({ s }) {
     ['Mission', `Jour ${s.mission.day} / ${s.mission.of}`, `${s.mission.clock} · ${PHASE[s.mission.phase] || s.mission.phase}`],
     ['Sortie', s.trip.name, `${s.trip.days} jour${s.trip.days > 1 ? 's' : ''}${s.trip.withRobot ? ', avec QrX16' : ''}`],
     ['Météo', `${w.tempC} °C · ressenti ${w.feelsC} °C`, `pic ${w.peakC} °C · vent jusqu'à ${w.peakWindKmh} km/h${w.storm ? ` · ${STORM[w.storm.kind] || 'tempête'} dans ${w.storm.inMin} min` : ''}`],
-    ['Corps', `Vigilance ${s.vigilance} / 100`, s.incidentOpen ? 'Incident encore ouvert au QG' : 'Aucun incident ouvert'],
+    s.vigilance == null
+      ? ['Corps', 'Santé privée', 'ORBIT ne publie pas la santé de Stéphane : le verdict porte sur le matériel, la météo et la logistique']
+      : ['Corps', `Vigilance ${s.vigilance} / 100`, s.incidentOpen ? 'Incident encore ouvert au QG' : 'Aucun incident ouvert'],
     ['Sac', `${s.pack.packed} / ${s.pack.total} indispensables`, `batteries : il faut ${s.pack.minBattery} %`],
     ['Batteries', s.pack.devices.map((d) => `${d.name} ${d.level} %`).join(' · '), ''],
-    ['Réserves', `Eau ${s.stock.waterL} L · vivres ${s.stock.foodKcal} kcal · sels ${s.stock.salts}`, `besoin : ${s.stock.needWaterL} L · ${s.stock.needFoodKcal} kcal · ${s.stock.needSalts} sels`],
+    ['Réserves', `Eau ${fr(s.stock.waterL)} L · vivres ${fr(s.stock.foodKcal)} kcal · sels ${s.stock.salts}`, `besoin : ${fr(s.stock.needWaterL)} L · ${fr(s.stock.needFoodKcal)} kcal · ${s.stock.needSalts} sels`],
     ...(s.trip.withRobot && s.rover ? [['QrX16', `Batterie ${s.rover.battery} %`, s.rover.status === 'en_route' ? 'en route' : 'au camp']] : []),
   ]
   return (
